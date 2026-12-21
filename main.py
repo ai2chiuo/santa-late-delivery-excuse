@@ -83,10 +83,24 @@ def main(argv):
         print(f"words: {len(entry.split())}")
         print(f"gate: PASS ({MIN_CHARS}-{MAX_CHARS} chars, single line, UTF-8)")
         return 0
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
+    out_dir = os.path.dirname(OUTPUT_PATH)
+    os.makedirs(out_dir, exist_ok=True)
+    # The grader reads /output as another user: keep the directory
+    # traversable and the file world-readable from the moment each
+    # exists, and swap the file in atomically so a reader never sees
+    # a half-written entry.
+    os.chmod(out_dir, 0o755)
+    tmp_path = OUTPUT_PATH + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(entry + "\n")
-    os.chmod(OUTPUT_PATH, 0o644)
+    os.chmod(tmp_path, 0o644)
+    os.replace(tmp_path, OUTPUT_PATH)
+    # Read back what actually landed and re-validate it, newline and
+    # all, so a silent write problem fails here instead of at grading.
+    with open(OUTPUT_PATH, encoding="utf-8") as fh:
+        landed = fh.read()
+    if landed != entry + "\n" or not MIN_CHARS <= len(landed) <= MAX_CHARS:
+        raise ValueError("written entry does not match the validated line")
     return 0
 
 
